@@ -1,0 +1,25 @@
+name: Keep Alive
+
+on:
+  schedule:
+    - cron: '0 0 1 * *' # 每月 1 日 UTC 00:00（北京时间 08:00）
+  workflow_dispatch:
+
+permissions:
+  contents: write
+
+# 每月产生一次提交，避免仓库因长期无活动被 GitHub 判定为陈旧。
+# 写入 .github/last-activity.txt，不触碰站点代码。
+jobs:
+  keep-alive:
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v4
+      - name: 记录活动时间并提交
+        run: |
+          echo "keep alive: $(date -u +'%Y-%m-%d %H:%M UTC')" > .github/last-activity.txt
+          git config user.name 'github-actions[bot]'
+          git config user.email '41898282+github-actions[bot]@users.noreply.github.com'
+          git add .github/last-activity.txt
+          git diff --staged --quiet || git commit -m 'chore: keep alive'
+          git push
