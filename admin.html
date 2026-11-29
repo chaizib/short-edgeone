@@ -1,0 +1,239 @@
+<!DOCTYPE html>
+<html lang="zh-CN">
+<head>
+  <meta charset="UTF-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1" />
+  <meta http-equiv="Content-Security-Policy" content="default-src 'self'; style-src 'unsafe-inline'; script-src 'unsafe-inline'; connect-src 'self'; form-action 'self'; base-uri 'none'" />
+  <meta name="referrer" content="no-referrer" />
+  <title>short 管理后台</title>
+  <style>
+    :root { --fg:#24292f; --muted:#57606a; --line:#d0d7de; --bg:#f6f8fa; --accent:#0969da; --danger:#cf222e; }
+    * { box-sizing: border-box; }
+    body { margin:0; background:var(--bg); color:var(--fg); font:14px/1.6 system-ui,-apple-system,"Segoe UI",sans-serif; }
+    .wrap { max-width:900px; margin:32px auto; padding:0 16px; }
+    h1 { font-size:20px; font-weight:600; margin:0 0 20px; }
+    h2 { font-size:15px; font-weight:600; margin:24px 0 10px; }
+    .card { background:#fff; border:1px solid var(--line); border-radius:8px; padding:16px; margin-bottom:16px; }
+    .row { display:flex; gap:8px; align-items:center; flex-wrap:wrap; }
+    input { padding:7px 10px; border:1px solid var(--line); border-radius:6px; font:inherit; }
+    button { padding:7px 12px; border:1px solid var(--accent); background:var(--accent); color:#fff; border-radius:6px; cursor:pointer; font:inherit; }
+    button.secondary { background:#fff; color:var(--fg); border-color:var(--line); }
+    button.danger { background:var(--danger); border-color:var(--danger); }
+    button:disabled { opacity:.6; cursor:not-allowed; }
+    .error { color:var(--danger); margin-top:8px; }
+    .muted { color:var(--muted); font-size:12px; }
+    table { width:100%; border-collapse:collapse; font-size:13px; }
+    th,td { text-align:left; padding:8px; border-bottom:1px solid var(--line); vertical-align:top; }
+    th { color:var(--muted); font-weight:500; }
+    td.url { max-width:360px; overflow-wrap:anywhere; }
+    .stats { display:flex; gap:24px; flex-wrap:wrap; }
+    .stats b { font-size:18px; }
+    pre { white-space:pre-wrap; word-break:break-all; background:var(--bg); border:1px solid var(--line); border-radius:6px; padding:10px; font-size:12px; }
+    .modal { position:absolute; inset:0; background:rgba(0,0,0,.35); display:flex; align-items:center; justify-content:center; }
+    .modal > div { background:#fff; border-radius:8px; padding:20px; max-width:420px; }
+    [hidden] { display:none !important; }
+  </style>
+</head>
+<body>
+  <div class="wrap">
+    <h1>short 管理后台 <a class="muted" href="/" style="font-size:12px;font-weight:400">← 返回首页</a></h1>
+
+    <section id="loginPanel" class="card">
+      <h2>登录</h2>
+      <form id="loginForm" class="row">
+        <input id="password" type="password" autocomplete="current-password" placeholder="管理员密码" required minlength="1" />
+        <button type="submit">登录</button>
+      </form>
+      <div id="loginError" class="error"></div>
+      <p class="muted">凭据由 EdgeOne 环境变量提供；连续 5 次密码错误将锁定该 IP 15 分钟。</p>
+    </section>
+
+    <section id="dash" hidden>
+      <div class="card">
+        <div class="row" style="justify-content:space-between">
+          <div class="stats">
+            <span>短链 <b id="statLinks">-</b></span>
+            <span>总访问 <b id="statVisits">-</b></span>
+          </div>
+          <button id="logout" class="secondary">退出登录</button>
+        </div>
+        <div id="listNote" class="muted"></div>
+      </div>
+
+      <div class="card">
+        <h2>短链列表</h2>
+        <table>
+          <thead><tr><th>slug</th><th>目标地址</th><th>创建</th><th>最近访问</th><th>访问数</th><th></th></tr></thead>
+          <tbody id="linksBody"></tbody>
+        </table>
+      </div>
+
+      <div class="card">
+        <h2>空间清理</h2>
+        <p class="muted">删除创建超过 N 天且「访问数低于阈值」或「最近访问超过 N 天」的短链，同时清理对应 URL 索引、过期日志与限流键。默认只预览，不删除。</p>
+        <div class="row">
+          <label>天数 <input id="days" type="number" value="180" min="1" max="3650" style="width:90px" /></label>
+          <label>最少访问数 <input id="minVisits" type="number" value="2" min="0" max="100" style="width:90px" /></label>
+          <button id="preview" class="secondary">预览</button>
+          <button id="clean" class="danger">执行清理</button>
+        </div>
+        <pre id="cleanResult" hidden></pre>
+      </div>
+    </section>
+
+    <div id="modal" class="modal" hidden>
+      <div>
+        <p id="modalText"></p>
+        <div class="row">
+          <button id="modalConfirm" class="danger">确认</button>
+          <button id="modalCancel" class="secondary">取消</button>
+        </div>
+      </div>
+    </div>
+  </div>
+
+  <script>
+    var $ = function (s) { return document.querySelector(s); };
+    var pendingConfirm = null;
+
+    function showModal(text, callback) {
+      $('#modalText').textContent = text;
+      pendingConfirm = callback;
+      $('#modal').hidden = false;
+    }
+    $('#modalCancel').addEventListener('click', function () {
+      $('#modal').hidden = true;
+      pendingConfirm = null;
+    });
+    $('#modalConfirm').addEventListener('click', function () {
+      $('#modal').hidden = true;
+      var action = pendingConfirm;
+      pendingConfirm = null;
+      if (action) action();
+    });
+
+    function showLogin(message) {
+      $('#dash').hidden = true;
+      $('#loginPanel').hidden = false;
+      $('#loginError').textContent = message || '';
+    }
+
+    async function api(path, options) {
+      options = options || {};
+      var headers = Object.assign({ 'Content-Type': 'application/json' }, options.headers || {});
+      var rest = Object.assign({}, options);
+      delete rest.headers;
+      var res = await fetch(path, Object.assign({}, rest, {
+        credentials: 'same-origin',
+        headers: headers
+      }));
+      var data = {};
+      try { data = await res.json(); } catch (e) { data = {}; }
+      if (res.status === 401) {
+        showLogin('登录已失效，请重新输入密码。');
+        throw new Error('Unauthorized');
+      }
+      if (!res.ok) throw new Error(data.message || ('请求失败：' + res.status));
+      return data;
+    }
+
+    function fmt(value) {
+      if (!value) return '-';
+      var d = new Date(value);
+      return isNaN(d.getTime()) ? String(value) : d.toLocaleString('zh-CN');
+    }
+
+    function render(data) {
+      $('#statLinks').textContent = data.total;
+      $('#statVisits').textContent = data.totalVisits;
+      $('#listNote').textContent = data.truncated ? '仅显示最近 500 条，共 ' + data.total + ' 条。' : '';
+      var body = $('#linksBody');
+      body.textContent = '';
+      data.items.forEach(function (item) {
+        var tr = document.createElement('tr');
+        var cells = [item.slug, item.url, fmt(item.createdAt), fmt(item.lastAccessed), String(item.visits)];
+        cells.forEach(function (text, index) {
+          var td = document.createElement('td');
+          if (index === 1) td.className = 'url';
+          td.textContent = text;
+          tr.appendChild(td);
+        });
+        var actionTd = document.createElement('td');
+        var button = document.createElement('button');
+        button.className = 'danger';
+        button.textContent = '删除';
+        button.addEventListener('click', function () {
+          showModal('确认删除短链 ' + item.slug + '？此操作会同时删除它的 URL 去重索引。', async function () {
+            try {
+              await api('/admin/api/delete', { method: 'POST', body: JSON.stringify({ slug: item.slug }) });
+              await load();
+            } catch (e) {
+              if (e.message !== 'Unauthorized') $('#loginError').textContent = e.message;
+            }
+          });
+        });
+        actionTd.appendChild(button);
+        tr.appendChild(actionTd);
+        body.appendChild(tr);
+      });
+      $('#loginPanel').hidden = true;
+      $('#dash').hidden = false;
+    }
+
+    async function load() {
+      try {
+        render(await api('/admin/api/links'));
+      } catch (e) {
+        if (e.message !== 'Unauthorized') $('#loginError').textContent = e.message;
+      }
+    }
+
+    $('#loginForm').addEventListener('submit', async function (event) {
+      event.preventDefault();
+      $('#loginError').textContent = '';
+      try {
+        await api('/admin/login', {
+          method: 'POST',
+          body: JSON.stringify({ password: $('#password').value })
+        });
+        $('#password').value = '';
+        await load();
+      } catch (e) {
+        if (e.message !== 'Unauthorized') $('#loginError').textContent = e.message;
+      }
+    });
+
+    $('#logout').addEventListener('click', async function () {
+      try { await api('/admin/logout', { method: 'POST', body: '{}' }); } catch (e) {}
+      showLogin('');
+    });
+
+    async function runCleanup(dryRun) {
+      var out = $('#cleanResult');
+      out.hidden = false;
+      out.textContent = '处理中...';
+      try {
+        var data = await api('/admin/api/cleanup', {
+          method: 'POST',
+          body: JSON.stringify({
+            days: Number($('#days').value),
+            minVisits: Number($('#minVisits').value),
+            dryRun: dryRun
+          })
+        });
+        out.textContent = JSON.stringify(data, null, 2);
+        if (!dryRun) await load();
+      } catch (e) {
+        if (e.message !== 'Unauthorized') out.textContent = e.message;
+      }
+    }
+
+    $('#preview').addEventListener('click', function () { runCleanup(true); });
+    $('#clean').addEventListener('click', function () {
+      showModal('确认执行清理？将真实删除符合条件的短链、日志和限流记录，不可恢复。建议先点「预览」。', function () { runCleanup(false); });
+    });
+
+    load();
+  </script>
+</body>
+</html>

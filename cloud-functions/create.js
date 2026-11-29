@@ -4,28 +4,23 @@
  * EdgeOne Makers Cloud Function (Node.js 20)
  * 改编自原作者 x-dr 的 https://github.com/x-dr/short (functions/create.js)
  * 存储层由 Cloudflare D1 SQL 改为 EdgeOne Blob（强一致）。
+ * 安全加固：API 限流、长度上限、slug 白名单、内部错误不外泄。
  */
 
-import { createHash } from 'node:crypto';
-import { getStore } from '@edgeone/pages-blob';
+import {
+  CORS_HEADERS,
+  MAX_URL_LENGTH,
+  SLUG_PATTERN,
+  beijingTime,
+  clientIp,
+  getLinkStore,
+  hashText,
+  json,
+  rateLimit,
+} from './_shared/core.js';
 
-const STORE_NAME = 'short-links';
-const SLUG_PATTERN = /^[A-Za-z0-9]{2,10}$/;
 const URL_PATTERN = /^https?:\/\/.{3,}$/;
-
-const CORS_HEADERS = {
-  'Access-Control-Allow-Origin': '*',
-  'Access-Control-Allow-Methods': 'POST, OPTIONS',
-  'Access-Control-Allow-Headers': 'Content-Type',
-  'Access-Control-Max-Age': '86400',
-};
-
-function json(data, status = 200, extraHeaders = {}) {
-  return Response.json(data, {
-    status,
-    headers: { ...CORS_HEADERS, ...extraHeaders },
-  });
-}
+const CREATE_LIMIT_PER_HOUR = 10;
 
 function randomSlug(length = 4) {
   const characters = '1234567890abcdefghijklmnopqrstuvwxyzABCDEFGHIJKLMNOPQRSTUVWXYZ';
@@ -36,23 +31,6 @@ function randomSlug(length = 4) {
   return result;
 }
 
-function urlHash(url) {
-  return createHash('sha256').update(url).digest('hex');
-}
-
-function beijingTime() {
-  return new Intl.DateTimeFormat('zh-CN', {
-    timeZone: 'Asia/Shanghai',
-    year: 'numeric',
-    month: 'long',
-    day: 'numeric',
-    hour12: false,
-    hour: '2-digit',
-    minute: '2-digit',
-    second: '2-digit',
-  }).format(new Date());
-}
-
 export async function onRequest(context) {
   const { request } = context;
 
@@ -60,97 +38,122 @@ export async function onRequest(context) {
     return new Response(null, { status: 204, headers: CORS_HEADERS });
   }
   if (request.method !== 'POST') {
-    return json({ message: 'Method not allowed.' }, 405, { Allow: 'POST, OPTIONS' });
+    return json({ message: 'Method not allowed.' }, 405, {
+      ...CORS_HEADERS,
+      Allow: 'POST, OPTIONS',
+    });
+  }
+
+  const store = getLinkStore();
+  const ip = clientIp(context);
+  const limited = await rateLimit(store, 'create', ip, CREATE_LIMIT_PER_HOUR);
+  if (!limited.allowed) {
+    return json(
+      { message: 'Too many requests. Please try again later.' },
+      429,
+      { ...CORS_HEADERS, 'Retry-After': String(limited.retryAfter) }
+    );
   }
 
   let payload;
   try {
     payload = await request.json();
   } catch {
-    return json({ message: 'Invalid JSON body.' }, 400);
+    return json({ message: 'Invalid JSON body.' }, 400, CORS_HEADERS);
   }
 
   const { url, slug } = payload ?? {};
 
   if (typeof url !== 'string' || !url) {
-    return json({ message: 'Missing required parameter: url.' }, 400);
+    return json({ message: 'Missing required parameter: url.' }, 400, CORS_HEADERS);
   }
-  if (!URL_PATTERN.test(url)) {
-    return json({ message: 'Illegal format: url.' }, 400);
+  if (url.length > MAX_URL_LENGTH || !URL_PATTERN.test(url)) {
+    return json({ message: 'Illegal format: url.' }, 400, CORS_HEADERS);
   }
 
   let target;
   try {
     target = new URL(url);
   } catch {
-    return json({ message: 'Illegal format: url.' }, 400);
+    return json({ message: 'Illegal format: url.' }, 400, CORS_HEADERS);
   }
   if (target.protocol !== 'http:' && target.protocol !== 'https:') {
-    return json({ message: 'Illegal format: url.' }, 400);
+    return json({ message: 'Illegal format: url.' }, 400, CORS_HEADERS);
   }
 
   if (slug !== undefined && slug !== '' && !SLUG_PATTERN.test(slug)) {
     return json(
       { message: 'Illegal slug: use 2-10 letters or digits.' },
-      400
+      400,
+      CORS_HEADERS
     );
   }
 
   const requestUrl = new URL(request.url);
   const origin = `${requestUrl.protocol}//${requestUrl.host}`;
   if (target.host === requestUrl.host) {
-    return json({ message: 'You cannot shorten a link to the same domain.' }, 400);
+    return json(
+      { message: 'You cannot shorten a link to the same domain.' },
+      400,
+      CORS_HEADERS
+    );
   }
 
-  const store = getStore({ name: STORE_NAME, consistency: 'strong' });
-  const clientIP =
-    context.clientIp ||
-    request.headers.get('x-forwarded-for') ||
-    request.headers.get('cf-connecting-ip') ||
-    '';
-  const userAgent = request.headers.get('user-agent') || '';
+  const userAgent = (request.headers.get('user-agent') || '').slice(0, 300);
   const createdAt = new Date().toISOString();
   const create_time = beijingTime();
+  const urlHash = hashText(url);
+
+  function record(finalSlug) {
+    return {
+      slug: finalSlug,
+      url,
+      urlHash,
+      ip,
+      ua: userAgent,
+      status: 1,
+      create_time,
+      createdAt,
+      visits: 0,
+      lastAccessed: null,
+    };
+  }
 
   try {
     if (slug) {
       const existing = await store.get(`links/${slug}.json`, { type: 'json' });
       if (existing) {
         if (existing.url === url) {
-          return json({ slug, link: `${origin}/${slug}` });
+          return json({ slug, link: `${origin}/${slug}` }, 200, CORS_HEADERS);
         }
-        return json({ message: 'Slug already exists.' }, 409);
+        return json({ message: 'Slug already exists.' }, 409, CORS_HEADERS);
       }
     }
 
-    const urlIndexKey = `url-index/${urlHash(url)}.json`;
+    const urlIndexKey = `url-index/${urlHash}.json`;
     const indexed = await store.get(urlIndexKey, { type: 'json' });
     if (indexed?.slug) {
       const indexedLink = await store.get(`links/${indexed.slug}.json`, { type: 'json' });
       if (indexedLink?.url === url) {
-        return json({ slug: indexed.slug, link: `${origin}/${indexed.slug}` });
+        return json(
+          { slug: indexed.slug, link: `${origin}/${indexed.slug}` },
+          200,
+          CORS_HEADERS
+        );
       }
     }
 
     let finalSlug = slug;
     if (finalSlug) {
-      await store.setJSON(
-        `links/${finalSlug}.json`,
-        { slug: finalSlug, url, ip: clientIP, ua: userAgent, status: 1, create_time, createdAt },
-        { onlyIfNew: true }
-      );
+      await store.setJSON(`links/${finalSlug}.json`, record(finalSlug), { onlyIfNew: true });
       const saved = await store.get(`links/${finalSlug}.json`, { type: 'json' });
       if (saved?.url !== url) {
-        return json({ message: 'Slug already exists.' }, 409);
+        return json({ message: 'Slug already exists.' }, 409, CORS_HEADERS);
       }
     } else {
       for (let i = 0; i < 8; i++) {
         const candidate = randomSlug(4);
-        await store.setJSON(
-          `links/${candidate}.json`,
-          { slug: candidate, url, ip: clientIP, ua: userAgent, status: 1, create_time, createdAt },
-          { onlyIfNew: true }
-        );
+        await store.setJSON(`links/${candidate}.json`, record(candidate), { onlyIfNew: true });
         const saved = await store.get(`links/${candidate}.json`, { type: 'json' });
         if (saved?.url === url) {
           finalSlug = candidate;
@@ -158,7 +161,11 @@ export async function onRequest(context) {
         }
       }
       if (!finalSlug) {
-        return json({ message: 'Could not allocate a slug, please retry.' }, 503);
+        return json(
+          { message: 'Could not allocate a slug, please retry.' },
+          503,
+          CORS_HEADERS
+        );
       }
     }
 
@@ -170,12 +177,17 @@ export async function onRequest(context) {
         if (!slug) {
           await store.delete(`links/${finalSlug}.json`);
         }
-        return json({ slug: winner.slug, link: `${origin}/${winner.slug}` });
+        return json(
+          { slug: winner.slug, link: `${origin}/${winner.slug}` },
+          200,
+          CORS_HEADERS
+        );
       }
     }
 
-    return json({ slug: finalSlug, link: `${origin}/${finalSlug}` });
+    return json({ slug: finalSlug, link: `${origin}/${finalSlug}` }, 200, CORS_HEADERS);
   } catch (error) {
-    return json({ message: error?.message || 'Internal server error.' }, 500);
+    console.error('[short] create failed', error);
+    return json({ message: 'Internal server error.' }, 500, CORS_HEADERS);
   }
 }

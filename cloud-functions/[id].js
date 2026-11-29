@@ -3,13 +3,11 @@
  *
  * EdgeOne Makers Cloud Function (Node.js 20)
  * 改编自原作者 x-dr 的 https://github.com/x-dr/short (functions/[id].js)
- * 404 页面内联为字符串，避免依赖打包器的 HTML import。
+ * 404 页面内联为字符串；每次跳转更新 visits / lastAccessed，供后台清理使用。
+ * 安全加固：内部错误不外泄，UA / Referer 长度截断。
  */
 
-import { getStore } from '@edgeone/pages-blob';
-
-const STORE_NAME = 'short-links';
-const SLUG_PATTERN = /^[A-Za-z0-9]{2,10}$/;
+import { SLUG_PATTERN, beijingTime, clientIp, getLinkStore } from './_shared/core.js';
 
 const NOT_FOUND_HTML = `<!DOCTYPE html>
 <html lang="en">
@@ -35,21 +33,11 @@ const NOT_FOUND_HTML = `<!DOCTYPE html>
 function notFound() {
   return new Response(NOT_FOUND_HTML, {
     status: 404,
-    headers: { 'content-type': 'text/html;charset=UTF-8' },
+    headers: {
+      'content-type': 'text/html;charset=UTF-8',
+      'cache-control': 'no-store',
+    },
   });
-}
-
-function beijingTime() {
-  return new Intl.DateTimeFormat('zh-CN', {
-    timeZone: 'Asia/Shanghai',
-    year: 'numeric',
-    month: 'long',
-    day: 'numeric',
-    hour12: false,
-    hour: '2-digit',
-    minute: '2-digit',
-    second: '2-digit',
-  }).format(new Date());
 }
 
 export async function onRequest(context) {
@@ -67,8 +55,7 @@ export async function onRequest(context) {
     return notFound();
   }
 
-  const store = getStore({ name: STORE_NAME, consistency: 'strong' });
-
+  const store = getLinkStore();
   let link;
   try {
     link = await store.get(`links/${slug}.json`, { type: 'json' });
@@ -80,24 +67,28 @@ export async function onRequest(context) {
     return notFound();
   }
 
+  const accessedAt = new Date().toISOString();
+
+  // 统计与日志失败都不阻断跳转
   try {
+    await store.setJSON(`links/${slug}.json`, {
+      ...link,
+      visits: (Number(link.visits) || 0) + 1,
+      lastAccessed: accessedAt,
+    });
+
     const id = `${Date.now()}-${Math.round(Math.random() * 1e6)}`;
     await store.setJSON(`logs/${id}.json`, {
       url: link.url,
       slug,
-      referer: request.headers.get('Referer') || '',
-      ua: request.headers.get('user-agent') || '',
-      ip:
-        context.clientIp ||
-        request.headers.get('x-forwarded-for') ||
-        request.headers.get('cf-connecting-ip') ||
-        '',
+      referer: (request.headers.get('Referer') || '').slice(0, 500),
+      ua: (request.headers.get('user-agent') || '').slice(0, 300),
+      ip: clientIp(context),
       create_time: beijingTime(),
-      createdAt: new Date().toISOString(),
+      createdAt: accessedAt,
     });
   } catch (error) {
-    // 日志失败不应阻断跳转
-    console.error('[short] visit log failed', error);
+    console.error('[short] visit record failed', error);
   }
 
   return Response.redirect(link.url, 302);
