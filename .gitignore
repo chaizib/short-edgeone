@@ -1,5 +1,6 @@
 node_modules/
 .edgeone/
+.env
 *.log
 .DS_Store
 .idea/

@@ -87,13 +87,30 @@ export function readSessionCookie(request, sessionSecret) {
   return false;
 }
 
+// Makers 预览网关会把 cloud function 的 request.url 改写成内部 http URL，
+// 因此对外校验必须基于 Host / X-Forwarded-* 头，而不是 request.url。
+function publicHost(request) {
+  return (
+    request.headers.get('x-forwarded-host') ||
+    request.headers.get('host') ||
+    new URL(request.url).host
+  );
+}
+
+function isSecureRequest(request) {
+  const forwardedProto = request.headers.get('x-forwarded-proto');
+  if (forwardedProto) return forwardedProto.split(',')[0].trim() === 'https';
+  const host = publicHost(request);
+  return !(host.startsWith('localhost') || host.startsWith('127.0.0.1'));
+}
+
 export function sessionCookie(token, request) {
-  const secure = new URL(request.url).protocol === 'https:' ? 'Secure; ' : '';
+  const secure = isSecureRequest(request) ? 'Secure; ' : '';
   return `${COOKIE_NAME}=${token}; Path=/admin; HttpOnly; ${secure}SameSite=Strict; Max-Age=${Math.floor(SESSION_TTL_MS / 1000)}`;
 }
 
 export function clearSessionCookie(request) {
-  const secure = new URL(request.url).protocol === 'https:' ? 'Secure; ' : '';
+  const secure = isSecureRequest(request) ? 'Secure; ' : '';
   return `${COOKIE_NAME}=; Path=/admin; HttpOnly; ${secure}SameSite=Strict; Max-Age=0`;
 }
 
@@ -101,7 +118,7 @@ export function originAllowed(request) {
   const origin = request.headers.get('origin');
   if (!origin) return true;
   try {
-    return new URL(origin).host === new URL(request.url).host;
+    return new URL(origin).host === publicHost(request);
   } catch {
     return false;
   }
