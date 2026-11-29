@@ -6,7 +6,7 @@
 >
 > 本项目只是原项目的**平台迁移与加固版**，**不是原创作品**。原项目以 MIT 许可证开源，Copyright (c) 2023 x-dr，原始 [LICENSE](./LICENSE) 完整保留。
 >
-> 向原作者致敬：感谢 x-dr 开源了这套简洁好用的短链方案，才有了这个 EdgeOne 专版。**规矩不能坏 —— 引用必须写明出处，作者的署名必须留在最显眼的地方。**
+> 向原作者致敬：感谢 x-dr 开源了这套简洁好用的短链方案，才有了这个 EdgeOne 专版。
 
 ![部署](https://img.shields.io/badge/部署-Fork%20即可-7c8cff)
 ![平台](https://img.shields.io/badge/平台-EdgeOne%20Pages%20%2F%20Makers-46d6b0)
@@ -283,5 +283,3 @@ short-edgeone/
 ## 致谢与许可
 
 再次感谢原作者 [x-dr](https://github.com/x-dr) 的 [x-dr/short](https://github.com/x-dr/short)。本项目基于其 MIT 许可证改编，原始版权声明见 [LICENSE](./LICENSE)。EdgeOne 适配部分的改动同样以 MIT 许可证提供。
-
-> 规矩不能坏：引用写明出处，署名留在最显眼处。
