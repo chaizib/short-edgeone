@@ -153,14 +153,11 @@ npm install
 # 生成本地测试用的环境变量值（填进控制台或本地 env）
 ADMIN_PASSWORD='你的强密码' node scripts/gen-admin-env.mjs
 
-# 本地预览（使用已关联的 EdgeOne 项目 short-edgeone-live）
+# 本地预览（需另行关联一个 Upload 类型的本地项目；Git 关联项目不支持 CLI 推送部署）
 npm run dev
-
-# 手动部署到 EdgeOne Makers
-npm run deploy
 ```
 
-**自动部署**：仓库已配置 `.github/workflows/deploy.yml`，推送到 `main` 分支会自动部署到 EdgeOne 项目 `short-edgeone-live`。需在 GitHub 仓库的 Actions secrets 中配置 `EDGEONE_PAGES_API_TOKEN`（EdgeOne 账户级 API Token，不要提交到仓库）。也可在 Actions 页面手动触发 `workflow_dispatch`。
+**自动部署**：EdgeOne 项目 `short-edgeone` 已在控制台/Git 管理中关联 GitHub 仓库 `chaizib/short-edgeone` 的 `main` 分支，推送到该分支即由 EdgeOne 原生 Git 集成自动构建部署（无需 GitHub Actions）。环境变量在 EdgeOne 项目设置中配置：`ADMIN_PASSWORD_RECORD`、`ADMIN_SESSION_SECRET`、`PUBLIC_BASE_URL`。
 
 公开短链功能不配置环境变量也能工作；管理后台必须先配好 `ADMIN_PASSWORD_RECORD`、`ADMIN_SESSION_SECRET`，正确的对外短链需要 `PUBLIC_BASE_URL`。
 
