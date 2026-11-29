@@ -72,7 +72,7 @@
 
 ### 第 3 步：在 EdgeOne 导入你的仓库
 
-1. 打开 <https://edgeone.ai/pages> （或腾讯云控制台搜「EdgeOne Pages」）。
+1. 打开腾讯云 EdgeOne Makers 控制台：<https://console.cloud.tencent.com/edgeone/makers/>。
 2. 点 **`新建项目`** / **`Import`**（导入）。
 3. 选择 **GitHub** 作为代码来源，按提示授权 EdgeOne 访问你的 GitHub。
 4. 在仓库列表里选中刚才 Fork 的 **`short-edgeone`**。
@@ -103,7 +103,7 @@
 >
 > 一句话记住：**GitHub 只负责存代码，密码和密钥全部在 EdgeOne 项目里设置。**
 
-1. 打开 EdgeOne 控制台（<https://console.cloud.tencent.com/edgeone> 或 <https://edgeone.ai/pages>），进入你刚才创建的项目 **`short-edgeone`**。
+1. 打开腾讯云 EdgeOne Makers 控制台 <https://console.cloud.tencent.com/edgeone/makers/>，进入你刚才创建的项目 **`short-edgeone`**。
 2. 在项目页面**左侧菜单**找到 **`环境变量`**（英文界面叫 **Environment Variables**）——注意这是 **EdgeOne 项目里的菜单**，不是 GitHub 仓库的设置页。
 3. 逐个点 **`添加`**，把第 2 步记下的三个值填进去（**Key** 填变量名，**Value** 填对应的那串值）：
    - `ADMIN_PASSWORD_RECORD`
