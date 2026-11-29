@@ -8,7 +8,7 @@
 >
 > 向原作者致敬：感谢 x-dr 开源了这套简洁好用的短链方案，才有了这个 EdgeOne 专版。**规矩不能坏 —— 引用必须写明出处，作者的署名必须留在最显眼的地方。**
 
-![Fork 即可部署](https://img.shields.io/badge/部署-浏览器点点点-7c8cff)
+![部署](https://img.shields.io/badge/部署-Fork%20即可-7c8cff)
 ![平台](https://img.shields.io/badge/平台-EdgeOne%20Pages%20%2F%20Makers-46d6b0)
 ![许可证](https://img.shields.io/badge/许可证-MIT-blue)
 
@@ -80,18 +80,36 @@
    - 框架预设：无 / Other
    - 构建命令：留空
    - 输出目录：留空（或填 `/`）
-6. 点 **`开始部署` / `Deploy`**。
+6. **选择加速区域（这一项和域名备案有关，务必看清楚）**：
+
+   | 你的域名情况 | 加速区域该怎么选 |
+   | --- | --- |
+   | 域名**已完成 ICP 备案**（大陆备案） | 可以选**包含中国大陆**的选项，如「全球」或「中国大陆」，国内访问更快 |
+   | 域名**没有备案**，或你用的是 EdgeOne 送的 `*.edgeone.cool` 预览域名 | **必须选「全球（不含中国大陆）」**；选了含大陆的选项会部署失败或域名无法访问 |
+
+   > [!WARNING]
+   > 没有备案的域名千万别选「中国大陆 / 全球（含大陆）」。拿不准就先选**「全球（不含中国大陆）」**，等功能跑通、域名备案下来后再回来改。
+7. 点 **`开始部署` / `Deploy`**。
 
 稍等 1–2 分钟，部署完成后 EdgeOne 会给你一个预览域名，形如 `https://short-edgeone-xxxx.edgeone.cool`。打开它，应该能看到短链首页 —— 到这里，网站已经能用了。
 
-### 第 4 步：填入三个环境变量
+### 第 4 步：在 EdgeOne 项目里填入三个环境变量
 
-1. 进入你的 EdgeOne 项目 → **`环境变量`**（Environment Variables）。
-2. 逐个点 **`添加`**，把第 2 步记下的三个值填进去（Key 填左边，Value 填右边）：
+> [!IMPORTANT]
+> **变量是填在 EdgeOne，不是 GitHub！这是最容易搞混的地方。**
+>
+> - ✅ **正确位置**：EdgeOne 控制台 → 你的项目 `short-edgeone` → **`环境变量`**
+> - ❌ **不要去 GitHub**：GitHub 仓库里的 **`Settings`** 不用填任何东西，和这里的密码、密钥**没有关系**
+>
+> 一句话记住：**GitHub 只负责存代码，密码和密钥全部在 EdgeOne 项目里设置。**
+
+1. 打开 EdgeOne 控制台（<https://console.cloud.tencent.com/edgeone> 或 <https://edgeone.ai/pages>），进入你刚才创建的项目 **`short-edgeone`**。
+2. 在项目页面**左侧菜单**找到 **`环境变量`**（英文界面叫 **Environment Variables**）——注意这是 **EdgeOne 项目里的菜单**，不是 GitHub 仓库的设置页。
+3. 逐个点 **`添加`**，把第 2 步记下的三个值填进去（**Key** 填变量名，**Value** 填对应的那串值）：
    - `ADMIN_PASSWORD_RECORD`
    - `ADMIN_SESSION_SECRET`
    - `PUBLIC_BASE_URL` ← 填你的实际域名，比如 `https://short-edgeone-xxxx.edgeone.cool`，或你绑定的自定义域名。**结尾不要带斜杠 `/`**。
-3. 保存。
+4. 点 **`保存`**。
 
 ### 第 5 步：重新部署，让密码生效
 
