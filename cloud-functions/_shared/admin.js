@@ -129,15 +129,26 @@ export function clearSessionCookie(request) {
   return `${COOKIE_NAME}=; Path=/admin; HttpOnly; ${secure}SameSite=Strict; Max-Age=0`;
 }
 
-export function originAllowed(request) {
+export function originAllowed(request, env = {}) {
   const origin = request.headers.get('origin');
   if (!origin) return true;
   try {
     const originHost = new URL(origin).host.replace(/:\d+$/, '');
+    // 绑定的自定义域名：EdgeOne 会把函数内部 Host 改写成 *.edgeone.cool，
+    // 因此显式放行 PUBLIC_BASE_URL 的 host（浏览器实际访问的公开域名）。
+    let publicBaseHost = '';
+    if (typeof env?.PUBLIC_BASE_URL === 'string' && env.PUBLIC_BASE_URL.trim()) {
+      try {
+        publicBaseHost = new URL(env.PUBLIC_BASE_URL.trim()).host.replace(/:\d+$/, '');
+      } catch {
+        // ignore malformed PUBLIC_BASE_URL
+      }
+    }
     // Makers 预览网关可能把 Host 改写为内部域名，此时以同源预览域作为兜底；
     // Cookie 仍是 SameSite=Strict，跨站无法带着会话访问写接口。
     return (
       hostCandidates(request).includes(originHost) ||
+      originHost === publicBaseHost ||
       originHost === 'localhost' ||
       originHost === '127.0.0.1' ||
       originHost.endsWith('.edgeone.cool')
