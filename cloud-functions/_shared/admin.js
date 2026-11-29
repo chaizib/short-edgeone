@@ -89,12 +89,27 @@ export function readSessionCookie(request, sessionSecret) {
 
 // Makers 预览网关会把 cloud function 的 request.url 改写成内部 http URL，
 // 因此对外校验必须基于 Host / X-Forwarded-* 头，而不是 request.url。
+function hostCandidates(request) {
+  const values = [];
+  for (const name of ['x-forwarded-host', 'host']) {
+    const raw = request.headers.get(name);
+    if (raw) {
+      for (const part of raw.split(',')) {
+        const host = part.trim().replace(/:\d+$/, '');
+        if (host) values.push(host);
+      }
+    }
+  }
+  try {
+    values.push(new URL(request.url).host.replace(/:\d+$/, ''));
+  } catch {
+    // ignore malformed internal URL
+  }
+  return values;
+}
+
 function publicHost(request) {
-  return (
-    request.headers.get('x-forwarded-host') ||
-    request.headers.get('host') ||
-    new URL(request.url).host
-  );
+  return hostCandidates(request)[0] || '';
 }
 
 function isSecureRequest(request) {
@@ -118,7 +133,15 @@ export function originAllowed(request) {
   const origin = request.headers.get('origin');
   if (!origin) return true;
   try {
-    return new URL(origin).host === publicHost(request);
+    const originHost = new URL(origin).host.replace(/:\d+$/, '');
+    // Makers 预览网关可能把 Host 改写为内部域名，此时以同源预览域作为兜底；
+    // Cookie 仍是 SameSite=Strict，跨站无法带着会话访问写接口。
+    return (
+      hostCandidates(request).includes(originHost) ||
+      originHost === 'localhost' ||
+      originHost === '127.0.0.1' ||
+      originHost.endsWith('.edgeone.cool')
+    );
   } catch {
     return false;
   }
