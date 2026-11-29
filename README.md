@@ -98,14 +98,15 @@
 > [!IMPORTANT]
 > **变量是填在 EdgeOne，不是 GitHub！这是最容易搞混的地方。**
 >
-> - ✅ **正确位置**：EdgeOne 控制台 → 你的项目 `short-edgeone` → **`环境变量`**
+> - ✅ **正确位置**：EdgeOne 控制台 → 你的项目 `short-edgeone` → 左侧菜单 **`设置`** → 设置页里的 **`环境变量`**
 > - ❌ **不要去 GitHub**：GitHub 仓库里的 **`Settings`** 不用填任何东西，和这里的密码、密钥**没有关系**
 >
-> 一句话记住：**GitHub 只负责存代码，密码和密钥全部在 EdgeOne 项目里设置。**
+> 一句话记住：**GitHub 只负责存代码，密码和密钥全部在 EdgeOne 项目的「设置」里设置。**
 
 1. 打开腾讯云 EdgeOne Makers 控制台 <https://console.cloud.tencent.com/edgeone/makers/>，进入你刚才创建的项目 **`short-edgeone`**。
-2. 在项目页面**左侧菜单**找到 **`环境变量`**（英文界面叫 **Environment Variables**）——注意这是 **EdgeOne 项目里的菜单**，不是 GitHub 仓库的设置页。
-3. 逐个点 **`添加`**，把第 2 步记下的三个值填进去（**Key** 填变量名，**Value** 填对应的那串值）：
+2. 在项目页面**左侧菜单最下方**点 **`设置`**（英文界面叫 **Settings**），在打开的设置页里往下找到 **`环境变量`** 区块（英文界面叫 **Environment Variables**）。
+   - 注意：环境变量**不在左侧菜单里**，它藏在「设置」页面里面；而且这是 **EdgeOne 项目的设置**，不是 GitHub 仓库的 Settings。
+3. 在「环境变量」区块里逐个点 **`+新增环境变量`**，把第 2 步记下的三个值填进去（**变量名**填 Key，**变量值**填对应的那串值）：
    - `ADMIN_PASSWORD_RECORD`
    - `ADMIN_SESSION_SECRET`
    - `PUBLIC_BASE_URL` ← 填你的实际域名，比如 `https://short-edgeone-xxxx.edgeone.cool`，或你绑定的自定义域名。**结尾不要带斜杠 `/`**。
