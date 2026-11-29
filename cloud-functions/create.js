@@ -89,9 +89,21 @@ export async function onRequest(context) {
     );
   }
 
+  // Makers 网关会把 request.url 改写为内部地址，对外链接必须用 Host / X-Forwarded-* 头。
   const requestUrl = new URL(request.url);
-  const origin = `${requestUrl.protocol}//${requestUrl.host}`;
-  if (target.host === requestUrl.host) {
+  const publicHost = (
+    request.headers.get('x-forwarded-host') ||
+    request.headers.get('host') ||
+    requestUrl.host
+  ).split(',')[0].trim();
+  const forwardedProto = (request.headers.get('x-forwarded-proto') || '')
+    .split(',')[0].trim();
+  const publicProto = forwardedProto ||
+    (/^(localhost|127\.0\.0\.1)(:\d+)?$/.test(publicHost)
+      ? requestUrl.protocol.replace(':', '')
+      : 'https');
+  const origin = `${publicProto}://${publicHost}`;
+  if (target.host === publicHost || target.host === requestUrl.host) {
     return json(
       { message: 'You cannot shorten a link to the same domain.' },
       400,
