@@ -75,13 +75,15 @@ short-edgeone/
 - 登录失败 5 次锁定该 IP 15 分钟（按 IP 哈希存键，不落明文 IP）；管理接口全部校验会话，写操作额外校验 `Origin`，防止 CSRF。
 - 后台页面设置 `Cache-Control: no-store`、CSP 等响应头；页面渲染用户数据用 `textContent`，避免 XSS。
 
-**部署前必须配置两个环境变量**（在 EdgeOne 控制台 → 项目 → 环境变量）：
+**部署前必须配置三个环境变量**（在 EdgeOne 控制台 → 项目 → 环境变量）：
 
 ```bash
 ADMIN_PASSWORD='一个至少 12 位的强密码' node scripts/gen-admin-env.mjs
 ```
 
 脚本只输出 `ADMIN_PASSWORD_RECORD` 和 `ADMIN_SESSION_SECRET` 两行值，**不会输出明文密码**。把它们填入控制台即可。若未配置，后台接口一律返回 500/401，不会降级成无密码访问。
+
+第三个变量 `PUBLIC_BASE_URL` 填部署后的公开域名（例如 `https://xxxx.edgeone.cool`，不带查询参数），用于生成短链时返回公开地址；EdgeOne 预览网关会把函数内部 URL 改写成内部域名，不配置时返回的链接会带内部主机名。
 
 > 密码丢失只能重新生成环境变量；旧会话随密钥更换立即失效。
 
@@ -154,11 +156,13 @@ ADMIN_PASSWORD='你的强密码' node scripts/gen-admin-env.mjs
 # 本地预览（会自动关联/创建名为 short-edgeone 的项目）
 npm run dev
 
-# 部署到 EdgeOne Makers
+# 手动部署到 EdgeOne Makers
 npm run deploy
 ```
 
-公开短链功能不配置环境变量也能工作；管理后台必须先配好上面两个变量。
+**自动部署**：仓库已配置 `.github/workflows/deploy.yml`，推送到 `main` 分支会自动部署到 EdgeOne 项目 `short-edgeone-live`。需在 GitHub 仓库的 Actions secrets 中配置 `EDGEONE_PAGES_API_TOKEN`（EdgeOne 账户级 API Token，不要提交到仓库）。也可在 Actions 页面手动触发 `workflow_dispatch`。
+
+公开短链功能不配置环境变量也能工作；管理后台必须先配好 `ADMIN_PASSWORD_RECORD`、`ADMIN_SESSION_SECRET`，正确的对外短链需要 `PUBLIC_BASE_URL`。
 
 ## 已知限制
 

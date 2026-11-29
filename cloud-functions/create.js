@@ -32,7 +32,7 @@ function randomSlug(length = 4) {
 }
 
 export async function onRequest(context) {
-  const { request } = context;
+  const { request, env } = context;
 
   if (request.method === 'OPTIONS') {
     return new Response(null, { status: 204, headers: CORS_HEADERS });
@@ -89,8 +89,12 @@ export async function onRequest(context) {
     );
   }
 
-  // Makers 网关会把 request.url 改写为内部地址，对外链接必须用 Host / X-Forwarded-* 头。
+  // Makers 预览网关会把 request.url / Host 改写为内部地址，
+  // 因此优先使用部署时配置的 PUBLIC_BASE_URL 生成对外短链。
   const requestUrl = new URL(request.url);
+  const configuredBase = typeof env?.PUBLIC_BASE_URL === 'string'
+    ? env.PUBLIC_BASE_URL.trim().replace(/\/+$/, '')
+    : '';
   const publicHost = (
     request.headers.get('x-forwarded-host') ||
     request.headers.get('host') ||
@@ -102,8 +106,18 @@ export async function onRequest(context) {
     (/^(localhost|127\.0\.0\.1)(:\d+)?$/.test(publicHost)
       ? requestUrl.protocol.replace(':', '')
       : 'https');
-  const origin = `${publicProto}://${publicHost}`;
-  if (target.host === publicHost || target.host === requestUrl.host) {
+  const origin = configuredBase || `${publicProto}://${publicHost}`;
+  let originHost = '';
+  try {
+    originHost = new URL(origin).host;
+  } catch {
+    // ignore invalid configured base; fall back to request-derived checks
+  }
+  if (
+    target.host === originHost ||
+    target.host === publicHost ||
+    target.host === requestUrl.host
+  ) {
     return json(
       { message: 'You cannot shorten a link to the same domain.' },
       400,
