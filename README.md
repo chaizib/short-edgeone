@@ -83,7 +83,7 @@ ADMIN_PASSWORD='一个至少 12 位的强密码' node scripts/gen-admin-env.mjs
 
 脚本只输出 `ADMIN_PASSWORD_RECORD` 和 `ADMIN_SESSION_SECRET` 两行值，**不会输出明文密码**。把它们填入控制台即可。若未配置，后台接口一律返回 500/401，不会降级成无密码访问。
 
-第三个变量 `PUBLIC_BASE_URL` 填部署后的公开域名（例如 `https://xxxx.edgeone.cool`，不带查询参数），用于生成短链时返回公开地址；EdgeOne 预览网关会把函数内部 URL 改写成内部域名，不配置时返回的链接会带内部主机名。
+第三个变量 `PUBLIC_BASE_URL` 填部署后的公开域名（当前为 `https://1.czis.top`，不带查询参数），用于生成短链时返回公开地址；EdgeOne 预览网关会把函数内部 URL 改写成内部域名，不配置时返回的链接会带内部主机名。
 
 > 密码丢失只能重新生成环境变量；旧会话随密钥更换立即失效。
 
