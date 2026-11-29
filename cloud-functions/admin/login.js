@@ -36,7 +36,7 @@ export async function onRequest(context) {
       NO_STORE
     );
   }
-  if (!originAllowed(request)) {
+  if (!originAllowed(request, env)) {
     return json({ message: 'Invalid origin.' }, 403, NO_STORE);
   }
 
