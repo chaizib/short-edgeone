@@ -5,8 +5,8 @@
   "type": "module",
   "description": "URL shortener for Tencent EdgeOne Pages / Makers, based on x-dr/short",
   "scripts": {
-    "dev": "edgeone makers dev -n short-edgeone-live --skip-env-sync",
-    "deploy": "edgeone makers deploy -n short-edgeone-live --json"
+    "dev": "edgeone makers dev -n short-edgeone --skip-env-sync",
+    "deploy": "edgeone makers deploy -n short-edgeone --json"
   },
   "dependencies": {
     "@edgeone/pages-blob": "^0.0.14"
