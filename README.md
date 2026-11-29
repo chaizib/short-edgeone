@@ -153,7 +153,7 @@ npm install
 # 生成本地测试用的环境变量值（填进控制台或本地 env）
 ADMIN_PASSWORD='你的强密码' node scripts/gen-admin-env.mjs
 
-# 本地预览（会自动关联/创建名为 short-edgeone 的项目）
+# 本地预览（使用已关联的 EdgeOne 项目 short-edgeone-live）
 npm run dev
 
 # 手动部署到 EdgeOne Makers
