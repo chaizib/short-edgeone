@@ -1,0 +1,25 @@
+{
+  "name": "short-edgeone",
+  "version": "1.0.0",
+  "private": true,
+  "type": "module",
+  "description": "URL shortener for Tencent EdgeOne Pages / Makers, based on x-dr/short",
+  "scripts": {
+    "dev": "edgeone makers dev -n short-edgeone --skip-env-sync",
+    "deploy": "edgeone makers deploy -n short-edgeone --json"
+  },
+  "dependencies": {
+    "@edgeone/pages-blob": "^0.0.14"
+  },
+  "license": "MIT",
+  "repository": {
+    "type": "git",
+    "url": "git+https://github.com/chaizib/short-edgeone.git"
+  },
+  "keywords": [
+    "url-shortener",
+    "edgeone",
+    "edgeone-makers",
+    "tencent-edgeone"
+  ]
+}
